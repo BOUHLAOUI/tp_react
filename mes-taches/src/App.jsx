@@ -1,5 +1,5 @@
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 
 import Entete from './components/Entete.jsx'
 import Pied from './components/Pied.jsx'
@@ -9,34 +9,42 @@ import ListeTaches from './components/ListeTaches.jsx'
 import FormulaireAjout from './components/FormulaireAjout.jsx'
 import Filtres from './components/Filtres.jsx'
 import Statistiques from './components/Statistiques.jsx'
-
-const TACHES_INITIALES = [
-  {
-    id: 1,
-    titre: 'Installer Node.js et Vite',
-    terminee: true
-  },
-  {
-    id: 2,
-    titre: 'Comprendre les composants',
-    terminee: true
-  },
-  {
-    id: 3,
-    titre: 'Passer des données avec les props',
-    terminee: false
-  },
-  {
-    id: 4,
-    titre: "Gérer l'état avec useState",
-    terminee: false
-  },
-]
+import Horloge from './components/Horloge.jsx'
 
 function App() {
-  const [taches, setTaches] = useState(TACHES_INITIALES)
-
+  const [taches, setTaches] = useState([])
   const [filtreActuel, setFiltreActuel] = useState('toutes')
+
+  const [chargement, setChargement] = useState(true)
+  const [erreur, setErreur] = useState(null)
+
+  // Charger les tâches depuis le fichier JSON
+  useEffect(() => {
+    async function chargerTaches() {
+      try {
+        setChargement(true)
+        setErreur(null)
+
+        const reponse = await fetch('/taches.json')
+
+        if (!reponse.ok) {
+          throw new Error('Impossible de charger les tâches.')
+        }
+
+        const donnees = await reponse.json()
+
+        setTaches(donnees)
+
+      } catch (error) {
+        setErreur(error.message)
+
+      } finally {
+        setChargement(false)
+      }
+    }
+
+    chargerTaches()
+  }, [])
 
   // Ajouter une tâche
   function ajouterTache(titre) {
@@ -72,6 +80,16 @@ function App() {
     )
   }
 
+  // Calculer les tâches restantes
+  const restantes = taches.filter(
+    (tache) => !tache.terminee
+  ).length
+
+  // Modifier le titre de l'onglet
+  useEffect(() => {
+    document.title = `(${restantes}) Mes tâches`
+  }, [restantes])
+
   // Filtrer les tâches
   const tachesFiltrees = taches.filter((tache) => {
     if (filtreActuel === 'a-faire') {
@@ -93,6 +111,10 @@ function App() {
         sousTitre="Mon premier projet React"
       />
 
+      <Carte titre="Horloge">
+        <Horloge />
+      </Carte>
+
       <Carte titre="Compteur">
         <Compteur />
       </Carte>
@@ -112,11 +134,19 @@ function App() {
           onChangerFiltre={setFiltreActuel}
         />
 
-        <ListeTaches
-          taches={tachesFiltrees}
-          onBasculer={basculerTache}
-          onSupprimer={supprimerTache}
-        />
+        {chargement ? (
+          <p>Chargement des tâches...</p>
+        ) : erreur ? (
+          <p className="erreur">
+            Erreur : {erreur}
+          </p>
+        ) : (
+          <ListeTaches
+            taches={tachesFiltrees}
+            onBasculer={basculerTache}
+            onSupprimer={supprimerTache}
+          />
+        )}
 
       </Carte>
 
